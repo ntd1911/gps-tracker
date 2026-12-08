@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx creator="https://gpx.studio" version="1.1" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd http://www.garmin.com/xmlschemas/GpxExtensions/v3 http://www.garmin.com/xmlschemas/GpxExtensionsv3.xsd http://www.garmin.com/xmlschemas/TrackPointExtension/v1 http://www.garmin.com/xmlschemas/TrackPointExtensionv1.xsd http://www.garmin.com/xmlschemas/PowerExtension/v1 http://www.garmin.com/xmlschemas/PowerExtensionv1.xsd http://www.topografix.com/GPX/gpx_style/0/2 http://www.topografix.com/GPX/gpx_style/0/2/gpx_style.xsd" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3" xmlns:gpxpx="http://www.garmin.com/xmlschemas/PowerExtension/v1" xmlns:gpx_style="http://www.topografix.com/GPX/gpx_style/0/2">
+  <metadata>
+    <name>School to home</name>
+    <author>
+      <name>gpx.studio</name>
+      <link href="https://gpx.studio"/>
+    </author>
+  </metadata>
+  <trk>
+    <name>School to home</name>
+    <trkseg>
+      <trkpt lat="21.0075" lon="105.842647">
+        <ele>11.17</ele>
+      </trkpt>
+      <trkpt lat="21.007227" lon="105.842654">
+        <ele>13.67</ele>
+      </trkpt>
+      <trkpt lat="21.007075" lon="105.842051">
+        <ele>11.5</ele>
+      </trkpt>
+      <trkpt lat="21.007025" lon="105.841938">
+        <ele>11.1</ele>
+      </trkpt>
+      <trkpt lat="21.006959" lon="105.841853">
+        <ele>11.15</ele>
+      </trkpt>
+      <trkpt lat="21.006899" lon="105.841809">
+        <ele>11</ele>
+      </trkpt>
+      <trkpt lat="21.006823" lon="105.841795">
+        <ele>10.9</ele>
+      </trkpt>
+      <trkpt lat="21.006451" lon="105.841785">
+        <ele>13.4</ele>
+      </trkpt>
+      <trkpt lat="21.006013" lon="105.841774">
+        <ele>12.8</ele>
+      </trkpt>
+      <trkpt lat="21.005914" lon="105.841723">
+        <ele>12.5</ele>
+      </trkpt>
+      <trkpt lat="21.005446" lon="105.841718">
+        <ele>13.9</ele>
+      </trkpt>
+      <trkpt lat="21.00519" lon="105.841716">
+        <ele>12.64</ele>
+      </trkpt>
+      <trkpt lat="21.005191" lon="105.84159">
+        <ele>11.71</ele>
+      </trkpt>
+      <trkpt lat="21.005387" lon="105.841596">
+        <ele>12.24</ele>
+      </trkpt>
+      <trkpt lat="21.005389" lon="105.841432">
+        <ele>11</ele>
+      </trkpt>
+      <trkpt lat="21.005389" lon="105.841385">
+        <ele>11</ele>
+      </trkpt>
+      <trkpt lat="21.005391" lon="105.841192">
+        <ele>11.79</ele>
+      </trkpt>
+      <trkpt lat="21.005171" lon="105.841185">
+        <ele>12.54</ele>
+      </trkpt>
+      <trkpt lat="21.005161" lon="105.841104">
+        <ele>13.24</ele>
+      </trkpt>
+      <trkpt lat="21.005122" lon="105.841103">
+        <ele>13.25</ele>
+      </trkpt>
+      <trkpt lat="21.005121" lon="105.840951">
+        <ele>15</ele>
+      </trkpt>
+      <trkpt lat="21.00515" lon="105.840767">
+        <ele>18.08</ele>
+      </trkpt>
+      <trkpt lat="21.004867" lon="105.840763">
+        <ele>17.04</ele>
+      </trkpt>
+      <trkpt lat="21.004869" lon="105.840545">
+        <ele>17.19</ele>
+      </trkpt>
+    </trkseg>
+  </trk>
+</gpx>

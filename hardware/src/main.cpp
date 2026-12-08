@@ -4,6 +4,7 @@
 #include <SPI.h>
 #include <TinyGPS++.h>
 #include <HardwareSerial.h>
+#include "live_sms.h"
 
 // ======================================================
 // GPS
@@ -17,6 +18,11 @@ HardwareSerial gpsSerial(1);
 // ======================================================
 
 HardwareSerial simSerial(2);
+#if CONFIG_IDF_TARGET_ESP32S3
+constexpr int SIM_RX = 6, SIM_TX = 7;
+#else
+constexpr int SIM_RX = 26, SIM_TX = 27;
+#endif
 
 // ======================================================
 // TFT ST7789
@@ -40,6 +46,8 @@ String apiKey = "37HU9UXSRTV929ME";
 
 unsigned long lastScreenUpdate = 0;
 unsigned long lastThingSpeak = 0;
+unsigned long lastCertificateCheck = 0;
+unsigned long lastGpsDiagnostic = 0;
 
 // ======================================================
 // Reset TFT
@@ -59,80 +67,79 @@ void resetTFT() {
 // Send AT Command
 // ======================================================
 
-void sendAT(String cmd, int waitTime = 1000)
-{
-  simSerial.println(cmd);
 
-  delay(waitTime);
+bool simReady = false;
+unsigned long lastSimCheck = 0;
 
-  while (simSerial.available()) {
-    Serial.write(simSerial.read());
-  }
+void serviceGps() {
+  for (int count = 0; count < 256 && gpsSerial.available(); ++count)
+    gps.encode(gpsSerial.read());
 }
 
-// ======================================================
-// Setup SIM
-// ======================================================
+bool checkedAT(const String &command, const char *expected = "",
+               unsigned long timeout = 3000) {
+  String response;
+  bool ok = modemCommand(simSerial, command, response, timeout);
+  ok = ok && (!strlen(expected) || response.indexOf(expected) >= 0);
+  Serial.println(command + (ok ? " -> OK" : " -> FAILED"));
+  if (!ok) Serial.println(response.length() ? response : "No modem response");
+  return ok;
+}
 
-void setupSIM()
-{
-  Serial.println("===== SIM START =====");
-
-  sendAT("AT");
-  sendAT("AT+CPIN?");
-  sendAT("AT+CSQ");
-
-  // Attach network
-  sendAT("AT+CGATT=1", 3000);
-
-  // Vinaphone APN
-  sendAT("AT+CGDCONT=1,\"IP\",\"m3-world\"", 3000);
-
+bool setupSIM() {
+  resetModemSession();
+  Serial.println("===== SIM CHECK =====");
+  if (!checkedAT("AT")) {
+    Serial.println("SIM NOT RESPONDING");
+    return false;
+  }
+  if (!checkedAT("ATE0") || !checkedAT("AT+CPIN?", "+CPIN: READY")) return false;
+  checkedAT("AT+CSQ");
+  // Retain the Vinaphone APN selected for this device.
+  if (!checkedAT("AT+CGDCONT=1,\"IP\",\"m3-world\"") ||
+      !checkedAT("AT+CGATT=1", "", 15000) ||
+      !checkedAT("AT+CGATT?", "+CGATT: 1")) return false;
   Serial.println("===== SIM READY =====");
+  return true;
 }
 
-// ======================================================
-// Send GPS to ThingSpeak
-// ======================================================
-
-void sendThingSpeak(float lat, float lng, float speed, int sat)
-{
+bool sendThingSpeak(float lat, float lng, float speed, int sat) {
   Serial.println("===== SEND THINGSPEAK =====");
-
-  String url =
-    "http://api.thingspeak.com/update?api_key=" +
-    apiKey +
-    "&field1=" + String(lat, 6) +
-    "&field2=" + String(lng, 6) +
-    "&field3=" + String(speed, 2) +
-    "&field4=" + String(sat);
-
-  Serial.println(url);
-
-  // HTTP Init
-  sendAT("AT+HTTPINIT", 2000);
-
-  // URL
-  simSerial.print("AT+HTTPPARA=\"URL\",\"");
-  simSerial.print(url);
-  simSerial.println("\"");
-
-  delay(2000);
-
-  while (simSerial.available()) {
-    Serial.write(simSerial.read());
+  if (!checkedAT("AT")) {
+    simReady = false;
+    return false;
   }
-
-  // HTTP GET
-  sendAT("AT+HTTPACTION=0", 7000);
-
-  // Read response
-  sendAT("AT+HTTPREAD", 3000);
-
-  // End HTTP
-  sendAT("AT+HTTPTERM", 2000);
-
-  Serial.println("===== DONE =====");
+  // Clear an HTTP session left over after a failed or timed-out request.
+  modemOK(simSerial, "AT+HTTPTERM");
+  if (!checkedAT("AT+HTTPINIT", "", 15000)) {
+    simReady = false;
+    Serial.println("THINGSPEAK FAILED - HTTP initialization");
+    return false;
+  }
+  String url = "http://api.thingspeak.com/update?api_key=" + apiKey +
+    "&field1=" + String(lat, 6) + "&field2=" + String(lng, 6) +
+    "&field3=" + String(speed, 2) + "&field4=" + String(sat);
+  bool success = false;
+  int status = 0, length = 0;
+  if (!modemOK(simSerial, "AT+HTTPPARA=\"URL\",\"" + url + "\"")) {
+    Serial.println("ThingSpeak URL setup failed");
+  } else if (httpAction(simSerial, 0, status, length) && status == 200) {
+    String body;
+    if (httpBody(simSerial, length, body)) {
+      body.trim();
+      bool digits = body.length() > 0;
+      for (unsigned i = 0; i < body.length(); ++i) digits = digits && isdigit(body[i]);
+      success = digits && body.toInt() > 0;
+      if (success) Serial.println("THINGSPEAK OK - entry ID: " + body);
+      else Serial.println("ThingSpeak rejected update (check write key and update interval)");
+    } else Serial.println("ThingSpeak response could not be read");
+  }
+  modemOK(simSerial, "AT+HTTPTERM");
+  if (!success) {
+    Serial.println("THINGSPEAK FAILED");
+    simReady = false; // Recheck attachment before the next attempt.
+  }
+  return success;
 }
 
 void setup()
@@ -149,11 +156,9 @@ void setup()
 
   // ======================================================
   // SIM UART
-  // RX = 26
-  // TX = 27
   // ======================================================
 
-  simSerial.begin(115200, SERIAL_8N1, 26, 27);
+  simSerial.begin(115200, SERIAL_8N1, SIM_RX, SIM_TX);
 
   // ======================================================
   // TFT
@@ -181,17 +186,50 @@ void setup()
   // Setup SIM
   // ======================================================
 
-  setupSIM();
+  simReady = setupSIM();
+  lastSimCheck = millis();
+  if (simReady && !ensureModemCA(simSerial)) Serial.println("A7680C CA pending");
 }
 
 void loop()
 {
+  if (millis() - lastSimCheck >= 30000) {
+    if (simReady) {
+      simReady = checkedAT("AT") && checkedAT("AT+CGATT?", "+CGATT: 1");
+      if (!simReady) resetModemSession();
+    } else simReady = setupSIM();
+    lastSimCheck = millis();
+  }
+  // Certificate setup must progress even while the GPS has no fix.
+  if (simReady && millis() - lastCertificateCheck >= 30000) {
+    lastCertificateCheck = millis();
+    ensureModemCA(simSerial);
+  }
   // ======================================================
   // Read GPS
   // ======================================================
 
   while (gpsSerial.available()) {
     gps.encode(gpsSerial.read());
+  }
+
+  if (millis() - lastGpsDiagnostic >= 10000) {
+    lastGpsDiagnostic = millis();
+    Serial.print("GPS bytes: ");
+    Serial.print(gps.charsProcessed());
+    Serial.print(" | sentences with fix: ");
+    Serial.print(gps.sentencesWithFix());
+    Serial.print(" | checksum failures: ");
+    Serial.print(gps.failedChecksum());
+    Serial.print(" | satellites: ");
+    Serial.print(gps.satellites.isValid() ? gps.satellites.value() : 0);
+    Serial.print(" | fix: ");
+    Serial.println(gps.location.isValid() && gps.location.age() < 5000 ? "fresh" : "waiting");
+    if (!simReady) Serial.println("Upload waiting: SIM/network not ready");
+    else if (!gps.location.isValid() || gps.location.age() >= 5000)
+      Serial.println("Upload waiting: no fresh GPS fix");
+    else if (gps.satellites.value() < 4)
+      Serial.println("Upload waiting: fewer than 4 satellites");
   }
 
   // ======================================================
@@ -206,7 +244,7 @@ void loop()
 
     String status;
 
-    if (!gps.location.isValid() || sat == 0) {
+    if (!gps.location.isValid() || gps.location.age() >= 5000 || sat == 0) {
       status = "NO SIGNAL";
     }
     else if (sat < 4) {
@@ -250,37 +288,31 @@ void loop()
     // GPS Valid
     // ======================================================
 
-    if (gps.location.isValid())
+    if (gps.location.isValid() && gps.location.age() < 5000)
     {
       float lat = gps.location.lat();
       float lng = gps.location.lng();
       float speed = gps.speed.kmph();
       int sat = gps.satellites.value();
 
-      tft.setCursor(10, 90);
+      tft.setCursor(10, 85);
       tft.print("Lat:");
-
-      tft.setCursor(10, 110);
+      tft.setCursor(65, 85);
       tft.println(lat, 6);
 
-      tft.setCursor(10, 135);
+      tft.setCursor(10, 105);
       tft.print("Lng:");
 
-      tft.setCursor(10, 155);
+      tft.setCursor(65, 105);
       tft.println(lng, 6);
 
-      tft.setCursor(10, 180);
+      tft.setCursor(10, 125);
       tft.print("Speed:");
 
-      tft.setCursor(10, 200);
+      tft.setCursor(90, 125);
       tft.print(speed, 2);
       tft.println(" km/h");
 
-      tft.setCursor(10, 225);
-      tft.print("SAT:");
-
-      tft.setCursor(10, 245);
-      tft.println(sat);
 
       // ======================================================
       // Serial Debug
@@ -296,11 +328,13 @@ void loop()
       // Send ThingSpeak every 20 sec
       // ======================================================
 
-      if (millis() - lastThingSpeak > 20000)
+      if (simReady && millis() - lastThingSpeak > 20000 && gps.location.age() < 5000 && sat >= 4)
       {
         lastThingSpeak = millis();
 
         sendThingSpeak(lat, lng, speed, sat);
+        if (simReady) pollSms(simSerial);
+        lastThingSpeak = millis();
       }
     }
     else
@@ -308,7 +342,9 @@ void loop()
       tft.setCursor(10, 100);
       tft.println("Waiting GPS...");
 
-      Serial.println("No GPS...");
     }
+    tft.setTextSize(1);
+    tft.setCursor(10, 155);
+    tft.println(simReady ? "SIM: network attached" : "SIM: not ready - retrying");
   }
 }

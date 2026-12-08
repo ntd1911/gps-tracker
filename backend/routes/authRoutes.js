@@ -1,38 +1,23 @@
-const express =
-require("express");
-
-const router =
-express.Router();
-
-const User =
-require("../models/User");
+const express = require("express");
+const router = express.Router();
+const User = require("../models/User");
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
 // REGISTER
-router.post(
-  "/register",
-  async (req, res) => {
+router.post("/register", async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    const hash = await bcrypt.hash(password, 10);
 
-    try {
+    const user = new User({ username, password: hash });
+    await user.save();
 
-      // hash password
-      const { username, password } = req.body;
-      const hash = await bcrypt.hash(password, 10);
-
-      const user = new User({ username, password: hash });
-      await user.save();
-
-      res.json({ message: "Đã đăng ký thành công" });
-
-    }
-
-    catch(err) {
-
-      res.status(500).json(err);
-    }
+    res.json({ message: "Đã đăng ký thành công" });
+  } catch(err) {
+    res.status(500).json(err);
   }
-);
+});
 
 // LOGIN
 router.post('/login', async (req, res) => {
@@ -53,5 +38,9 @@ router.post('/login', async (req, res) => {
   }
 });
 
-module.exports =
-router;
+// LOGOUT
+router.post('/logout', (req, res) => {
+  res.json({ success: true, message: "Đăng xuất thành công, phiên làm việc đã kết thúc." });
+});
+
+module.exports = router;
