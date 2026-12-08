@@ -69,6 +69,7 @@ void resetTFT() {
 
 
 bool simReady = false;
+const char *uploadStatus = "waiting";
 unsigned long lastSimCheck = 0;
 
 void serviceGps() {
@@ -104,6 +105,7 @@ bool setupSIM() {
 }
 
 bool sendThingSpeak(float lat, float lng, float speed, int sat) {
+  uploadStatus = "failed";
   Serial.println("===== SEND THINGSPEAK =====");
   if (!checkedAT("AT")) {
     simReady = false;
@@ -112,7 +114,6 @@ bool sendThingSpeak(float lat, float lng, float speed, int sat) {
   // Clear an HTTP session left over after a failed or timed-out request.
   modemOK(simSerial, "AT+HTTPTERM");
   if (!checkedAT("AT+HTTPINIT", "", 15000)) {
-    simReady = false;
     Serial.println("THINGSPEAK FAILED - HTTP initialization");
     return false;
   }
@@ -137,8 +138,8 @@ bool sendThingSpeak(float lat, float lng, float speed, int sat) {
   modemOK(simSerial, "AT+HTTPTERM");
   if (!success) {
     Serial.println("THINGSPEAK FAILED");
-    simReady = false; // Recheck attachment before the next attempt.
   }
+  uploadStatus = success ? "sent" : "failed";
   return success;
 }
 
@@ -344,6 +345,9 @@ void loop()
 
     }
     tft.setTextSize(1);
+    tft.setCursor(10, 145);
+    tft.print("ThingSpeak: ");
+    tft.println(uploadStatus);
     tft.setCursor(10, 155);
     tft.println(simReady ? "SIM: network attached" : "SIM: not ready - retrying");
   }

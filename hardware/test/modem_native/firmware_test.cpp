@@ -56,7 +56,8 @@ int main() {
  simSerial.reset(upload("OK\r\n+HTTPREAD: 1\r\n0\r\n+HTTPREAD: 0\r\n",
                          "OK\r\n+HTTPACTION: 0,200,1\r\n"));
  assert(!sendThingSpeak(21,105,4.5,8));
- assert(!simReady);
+ assert(simReady); // Server rejection does not imply SIM disconnection.
+ assert(std::string(uploadStatus) == "failed");
  assert(Serial.output.find("THINGSPEAK OK") == std::string::npos);
 
  simSerial.reset(upload("OK\r\n+HTTPREAD: 3\r\n74"));
@@ -69,6 +70,19 @@ int main() {
  simSerial.reset(failure);
  assert(!sendThingSpeak(21,105,4.5,8));
  assert(simSerial.step == simSerial.steps.size());
+ assert(simReady);
 
- std::cout << "8 firmware flow tests passed\n";
+ simSerial.reset({
+  {"AT", "OK\r\n", 0},
+  {"AT+HTTPTERM", "OK\r\n", 0},
+  {"AT+HTTPINIT", "ERROR\r\n", 0}
+ });
+ assert(!sendThingSpeak(21,105,4.5,8));
+ assert(simReady);
+
+ simSerial.reset({{"AT", "", 0}});
+ assert(!sendThingSpeak(21,105,4.5,8));
+ assert(!simReady);
+
+ std::cout << "10 firmware flow tests passed\n";
 }
